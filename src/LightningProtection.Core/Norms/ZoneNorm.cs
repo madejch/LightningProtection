@@ -63,7 +63,9 @@ namespace LightningProtection.Core.Norms
 
         /// <summary>
         /// Зона двух молниеприёмников. Для разной высоты обе нормы берут среднее:
-        /// hc = (hc1 + hc2) / 2, rc = (r01 + r02) / 2, где hc1 и hc2 — как для пар равной высоты.
+        /// hc = (hc1 + hc2) / 2, rc = (rc1 + rc2) / 2, где hc1, rc1 и hc2, rc2 — как для пар равной высоты.
+        /// Обычно rc1 = r01, но в зоне А РД-87 при 2h &lt; L ≤ 4h полуширина уменьшена:
+        /// rc = r0[1 − 0,2(L − 2h)/h], и это уменьшение сохраняется и для разной высоты.
         /// </summary>
         public PairZone Pair(double h1, double h2, double distance, ZoneLevel level)
         {
@@ -74,7 +76,7 @@ namespace LightningProtection.Core.Norms
             var p2 = PairEqual(h2, distance, level);
             if (!p1.Joined || !p2.Joined)
                 return PairZone.NotJoined;
-            return new PairZone((p1.Hc + p2.Hc) / 2, (Single(h1, level).R0 + Single(h2, level).R0) / 2);
+            return new PairZone((p1.Hc + p2.Hc) / 2, (p1.Rc + p2.Rc) / 2);
         }
 
         /// <summary>
@@ -105,8 +107,14 @@ namespace LightningProtection.Core.Norms
 
             var p1 = PairEqual(h1, distance, level);
             var p2 = PairEqual(h2, distance, level);
+            if (!p1.Joined || !p2.Joined)
+                return ("h1 ≠ h2", "общей зоны нет");
+            var reduced = Math.Abs(p1.Rc - Single(h1, level).R0) > 1e-9 || Math.Abs(p2.Rc - Single(h2, level).R0) > 1e-9;
+            var rc = reduced
+                ? $"rc = (rc1 + rc2)/2, rc1 = {Report.Fmt.M(p1.Rc)}, rc2 = {Report.Fmt.M(p2.Rc)}"
+                : "rc = (r01 + r02)/2";
             return ("h1 ≠ h2",
-                $"hc = (hc1 + hc2)/2, hc1 = {Report.Fmt.M(p1.Hc)}, hc2 = {Report.Fmt.M(p2.Hc)}; rc = (r01 + r02)/2");
+                $"hc = (hc1 + hc2)/2, hc1 = {Report.Fmt.M(p1.Hc)}, hc2 = {Report.Fmt.M(p2.Hc)}; {rc}");
         }
 
         /// <summary>Коэффициент при h с подстановкой: «[0,8 − 1,43·10⁻³(h − 30)]h = 0,771h».</summary>

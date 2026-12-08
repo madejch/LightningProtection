@@ -50,6 +50,12 @@ namespace LightningProtection.Acad
                     case DialogAction.AddRods:
                         picker.AddRods();
                         break;
+                    case DialogAction.Relocate:
+                        if (window.RelocateItem is LightningRod rod)
+                            picker.Relocate(rod);
+                        else if (window.RelocateItem is ProtectedObject obj)
+                            picker.Relocate(obj);
+                        break;
                     case DialogAction.Draw:
                     case DialogAction.DrawAll:
                         var targets = window.Action == DialogAction.DrawAll ? project.Systems : new List<ProtectionSystem> { system };
@@ -150,6 +156,7 @@ namespace LightningProtection.Acad
                 foreach (var (system, systemProject, result) in calculations)
                 {
                     ctx.SystemId = system.Id;
+                    KeepMovedParts(ctx, system);
                     ctx.EraseOwned();
                     PlanDrawer.Draw(ctx, systemProject, result);
                     new SheetPlacement(ctx, ed, system, systemProject, result, sideScale, template).Draw();
@@ -164,6 +171,22 @@ namespace LightningProtection.Acad
                     ? $"\n{system.Name}: отрисовано, все объекты защищены."
                     : $"\n{system.Name}: отрисовано. ЕСТЬ НЕЗАЩИЩЁННЫЕ ОБЪЕКТЫ — см. таблицу «Защищаемые объекты».");
             ed.Regen();
+        }
+
+        /// <summary>
+        /// Вид сбоку, таблицы и описание, передвинутые пользователем после прошлой отрисовки, перерисовываются
+        /// на новом месте: точка вставки берётся из XData нарисованных объектов. Части, место которых
+        /// сброшено (ключ «указать места заново»), не трогаются.
+        /// </summary>
+        private static void KeepMovedParts(DrawContext ctx, ProtectionSystem system)
+        {
+            var bases = ctx.ReadPartBases();
+            if (system.TableInsertPoint != null && bases.TryGetValue(SheetPlacement.TablesKey, out var tables))
+                system.TableInsertPoint = tables;
+            if (system.DescriptionInsertPoint != null && bases.TryGetValue(SheetPlacement.DescriptionKey, out var description))
+                system.DescriptionInsertPoint = description;
+            if (system.SideViewInsertPoint != null && bases.TryGetValue(SheetPlacement.SideViewKey, out var side))
+                system.SideViewInsertPoint = side;
         }
 
         /// <summary>Шаблон description.txt рядом со сборкой; если файла нет — встроенный.</summary>

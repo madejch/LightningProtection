@@ -17,6 +17,8 @@ namespace LightningProtection.Acad.UI
         AddGasVent,
         AddBreathingValve,
         AddRods,
+        /// <summary>Указать новое положение выбранного объекта или молниеприёмника (<see cref="MainWindow.RelocateItem"/>).</summary>
+        Relocate,
         /// <summary>Отрисовать выбранный участок.</summary>
         Draw,
         /// <summary>Отрисовать все участки.</summary>
@@ -73,7 +75,7 @@ namespace LightningProtection.Acad.UI
             NormBox.SelectedValue = project.Norm;
             TdBox.Text = Num(project.ThunderstormHours);
             StepBox.Text = Num(project.HeightStep);
-            MinMastBox.Text = Num(project.MinMastHeight);
+            MinHeightBox.Text = Num(project.MinRodHeight);
             MaxHeightBox.Text = Num(project.MaxRodHeight);
             UpmBox.Text = Num(project.Drawing.UnitsPerMeter);
             ScaleBox.Text = Num(project.Drawing.Scale);
@@ -93,6 +95,23 @@ namespace LightningProtection.Acad.UI
         public ProtectionSystem SelectedSystem => _system;
 
         public bool ResetPlacement => ResetPlacementBox.IsChecked == true;
+
+        /// <summary>Объект или молниеприёмник, которому указывается новое положение.</summary>
+        public object? RelocateItem { get; private set; }
+
+        private void RelocateObject_Click(object sender, RoutedEventArgs e) => Relocate(ObjectsGrid.SelectedItem as ProtectedObject);
+        private void RelocateRod_Click(object sender, RoutedEventArgs e) => Relocate(RodsGrid.SelectedItem as LightningRod);
+
+        private void Relocate(object? item)
+        {
+            if (item == null)
+            {
+                MessageBox.Show(this, "Выделите строку в таблице.", Title);
+                return;
+            }
+            RelocateItem = item;
+            Finish(DialogAction.Relocate);
+        }
 
         private void AddBuilding_Click(object sender, RoutedEventArgs e) => Finish(DialogAction.AddBuilding);
         private void AddGasVent_Click(object sender, RoutedEventArgs e) => Finish(DialogAction.AddGasVent);
@@ -270,12 +289,17 @@ namespace LightningProtection.Acad.UI
                 return false;
 
             if (!TryParse(TdBox, "Td", out var td) || !TryParse(StepBox, "шаг подбора", out var step) ||
-                !TryParse(MinMastBox, "минимальная мачта", out var minMast) || !TryParse(MaxHeightBox, "наибольшая высота", out var maxHeight) ||
+                !TryParse(MinHeightBox, "h от", out var minHeight) || !TryParse(MaxHeightBox, "h до", out var maxHeight) ||
                 !TryParse(UpmBox, "единиц в метре", out var upm) || !TryParse(ScaleBox, "масштаб плана", out var scale) ||
                 !TryParse(SideScaleBox, "масштаб вида сбоку", out var sideScale) ||
                 !TryParse(TextHeightBox, "высота текста", out var textHeight))
                 return false;
 
+            if (minHeight <= 0 || maxHeight < minHeight)
+            {
+                MessageBox.Show(this, "Подбор: «h от» должна быть больше нуля, «до» — не меньше «h от».", Title);
+                return false;
+            }
             if (step <= 0 || upm <= 0 || scale < 0 || sideScale < 0 || textHeight <= 0)
             {
                 MessageBox.Show(this, "Шаг подбора, единицы и высота текста должны быть больше нуля, масштабы — не меньше нуля.", Title);
@@ -285,7 +309,7 @@ namespace LightningProtection.Acad.UI
             _project.Norm = (NormKind)(NormBox.SelectedValue ?? NormKind.So153);
             _project.ThunderstormHours = td;
             _project.HeightStep = step;
-            _project.MinMastHeight = minMast;
+            _project.MinRodHeight = minHeight;
             _project.MaxRodHeight = maxHeight;
             _project.Drawing.UnitsPerMeter = upm;
             _project.Drawing.Scale = scale;

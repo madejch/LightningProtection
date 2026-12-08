@@ -93,10 +93,20 @@ namespace LightningProtection.Acad.Drawing
                 // Штрихи acadiso.lin заданы в мм листа.
                 entity.LinetypeScale = PlanScale * Upm / 1000;
             }
-            entity.XData = new ResultBuffer(
+            var xdata = new List<TypedValue>
+            {
                 new TypedValue((int)DxfCode.ExtendedDataRegAppName, AppName),
                 new TypedValue((int)DxfCode.ExtendedDataAsciiString, "lightning-protection"),
-                new TypedValue((int)DxfCode.ExtendedDataAsciiString, SystemId ?? ""));
+                new TypedValue((int)DxfCode.ExtendedDataAsciiString, SystemId ?? ""),
+            };
+            if (PartKey != null)
+            {
+                // Точка 1011 (World Position) переносится вместе с объектом командами MOVE, ROTATE и т. п. —
+                // по ней при перерисовке видно, куда пользователь передвинул вид, таблицы или описание.
+                xdata.Add(new TypedValue((int)DxfCode.ExtendedDataAsciiString, PartKey));
+                xdata.Add(new TypedValue((int)DxfCode.ExtendedDataWorldXCoordinate, PartBase));
+            }
+            entity.XData = new ResultBuffer(xdata.ToArray());
             Space.AppendEntity(entity);
             Tr.AddNewlyCreatedDBObject(entity, true);
             Capture?.Add(entity.ObjectId);
@@ -108,6 +118,50 @@ namespace LightningProtection.Acad.Drawing
         /// вида сбоку, таблиц и описания при размещении).
         /// </summary>
         public List<ObjectId>? Capture { get; set; }
+
+        /// <summary>Код рисуемой части листа (вид сбоку, таблицы, описание); null — план.</summary>
+        public string? PartKey { get; set; }
+
+        /// <summary>Точка вставки рисуемой части — записывается в XData как World Position.</summary>
+        public Point3d PartBase { get; set; }
+
+        /// <summary>
+        /// Текущие точки вставки частей листа участка <see cref="SystemId"/> по XData нарисованных объектов.
+        /// Если часть передвинута вручную, точка сместилась вместе с ней. Берётся значение,
+        /// общее для большинства объектов части.
+        /// </summary>
+        public Dictionary<string, Point2> ReadPartBases()
+        {
+            var votes = new Dictionary<string, Dictionary<(long, long), (int Count, Point3d Point)>>();
+            foreach (ObjectId id in Space)
+            {
+                if (id.IsErased)
+                    continue;
+                var entity = Tr.GetObject(id, OpenMode.ForRead) as Entity;
+                using var xdata = entity?.GetXDataForApplication(AppName);
+                if (xdata == null)
+                    continue;
+                var values = xdata.AsArray();
+                var strings = values.Where(v => v.TypeCode == (int)DxfCode.ExtendedDataAsciiString)
+                    .Select(v => v.Value as string).ToList();
+                if (strings.Count < 3 || strings[1] != SystemId || string.IsNullOrEmpty(strings[2]))
+                    continue;
+                var position = values.FirstOrDefault(v => v.TypeCode == (int)DxfCode.ExtendedDataWorldXCoordinate);
+                if (!(position.Value is Point3d point))
+                    continue;
+
+                var key = strings[2]!;
+                if (!votes.TryGetValue(key, out var byPoint))
+                    votes[key] = byPoint = new Dictionary<(long, long), (int, Point3d)>();
+                var rounded = ((long)Math.Round(point.X * 1000), (long)Math.Round(point.Y * 1000));
+                byPoint[rounded] = byPoint.TryGetValue(rounded, out var vote) ? (vote.Count + 1, point) : (1, point);
+            }
+            return votes.ToDictionary(v => v.Key, v =>
+            {
+                var best = v.Value.Values.OrderByDescending(x => x.Count).First().Point;
+                return new Point2(best.X, best.Y);
+            });
+        }
 
         /// <summary>Полилиния по точкам в единицах чертежа.</summary>
         public Polyline Polyline(IReadOnlyList<Point2d> points, bool closed, string layer, short? color = null, bool dashed = false)

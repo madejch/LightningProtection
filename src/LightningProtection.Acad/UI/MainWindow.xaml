@@ -31,12 +31,14 @@
                     <ComboBox x:Name="NormBox" Width="200" Margin="4,0,14,0" DisplayMemberPath="Title" SelectedValuePath="Value" />
                     <TextBlock Text="Грозовая деятельность Td, ч/год:" VerticalAlignment="Center" />
                     <TextBox x:Name="TdBox" Width="50" />
-                    <TextBlock Text="Шаг подбора, м:" VerticalAlignment="Center" />
-                    <TextBox x:Name="StepBox" Width="40" />
-                    <TextBlock Text="Мачта от, м:" VerticalAlignment="Center" />
-                    <TextBox x:Name="MinMastBox" Width="40" />
-                    <TextBlock Text="h не более, м:" VerticalAlignment="Center" />
-                    <TextBox x:Name="MaxHeightBox" Width="40" />
+                    <TextBlock Text="Подбор h от, м:" VerticalAlignment="Center"
+                               ToolTip="Полная высота молниеприёмника h от планировочного нуля, с которой начинается перебор" />
+                    <TextBox x:Name="MinHeightBox" Width="40"
+                             ToolTip="Полная высота молниеприёмника h от планировочного нуля, с которой начинается перебор" />
+                    <TextBlock Text="до, м:" VerticalAlignment="Center" />
+                    <TextBox x:Name="MaxHeightBox" Width="40" ToolTip="Наибольшая полная высота h при подборе" />
+                    <TextBlock Text="шаг, м:" VerticalAlignment="Center" />
+                    <TextBox x:Name="StepBox" Width="40" ToolTip="На сколько увеличивается h на каждом шаге подбора" />
                 </WrapPanel>
                 <WrapPanel Margin="0,6,0,0">
                     <TextBlock Text="Единиц чертежа в 1 м:" VerticalAlignment="Center" />
@@ -101,6 +103,8 @@
                         <Button Content="+ Здание (полилиния)…" Click="AddBuilding_Click" />
                         <Button Content="+ Продувочная свеча ГРУ…" Click="AddGasVent_Click" />
                         <Button Content="+ Дыхательный клапан…" Click="AddValve_Click" />
+                        <Button Content="Новое место…" Click="RelocateObject_Click"
+                                ToolTip="Указать новое положение выбранного объекта на чертеже: ось свечи или клапана, новый контур здания или смещение" />
                         <Button Content="Удалить" Click="DeleteObject_Click" />
                     </WrapPanel>
                     <DataGrid x:Name="ObjectsGrid">
@@ -126,19 +130,21 @@
                 <DockPanel>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                         <Button Content="+ Указать на чертеже…" Click="AddRods_Click" />
+                        <Button Content="Новое место…" Click="RelocateRod_Click"
+                                ToolTip="Указать новое положение выбранного молниеприёмника; высота и обозначение сохраняются" />
                         <Button Content="Удалить" Click="DeleteRod_Click" />
                         <TextBlock VerticalAlignment="Center" Foreground="Gray"
-                                   Text="Подбор меняет высоту мачт без отметки «Фикс.». Координаты — в метрах." />
+                                   Text="h — от планировочного нуля; мачта = h − отметка установки. Подбор меняет h без отметки «Фикс.». Координаты — в метрах." />
                     </WrapPanel>
                     <DataGrid x:Name="RodsGrid">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Обозначение" Binding="{Binding Name}" Width="*" />
                             <DataGridTextColumn Header="X, м" Binding="{Binding X, StringFormat=0.###}" Width="90" />
                             <DataGridTextColumn Header="Y, м" Binding="{Binding Y, StringFormat=0.###}" Width="90" />
+                            <DataGridTextColumn Header="h от нуля, м" Binding="{Binding Height}" Width="90" />
                             <DataGridTextColumn Header="Отм. установки, м" Binding="{Binding BaseElevation}" Width="120" />
-                            <DataGridTextColumn Header="Мачта, м" Binding="{Binding MastHeight}" Width="80" />
+                            <DataGridTextColumn Header="Мачта, м" Binding="{Binding MastHeight, Mode=OneWay, StringFormat=0.##}" IsReadOnly="True" Width="80" />
                             <DataGridCheckBoxColumn Header="Фикс." Binding="{Binding IsHeightFixed}" Width="50" />
-                            <DataGridTextColumn Header="h полная, м" Binding="{Binding TotalHeight, Mode=OneWay, StringFormat=0.00}" IsReadOnly="True" Width="90" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

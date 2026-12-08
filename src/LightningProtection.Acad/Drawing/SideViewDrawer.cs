@@ -43,8 +43,20 @@ namespace LightningProtection.Acad.Drawing
             _uEnd = _view.UMax + Margin;
         }
 
-        public static void Draw(DrawContext ctx, ProtectionProject project, CalculationResult result, Point2 origin, double sideScale)
-            => new SideViewDrawer(ctx, project, result, origin, sideScale).Draw();
+        /// <summary>Рисует вид и возвращает левый нижний угол самого левого здания (null, если зданий нет).</summary>
+        public static Point3d? Draw(DrawContext ctx, ProtectionProject project, CalculationResult result, Point2 origin, double sideScale)
+        {
+            var drawer = new SideViewDrawer(ctx, project, result, origin, sideScale);
+            drawer.Draw();
+            return drawer.BuildingCorner();
+        }
+
+        /// <summary>Левый нижний угол самого левого здания на виде — опорная точка при размещении вида.</summary>
+        private Point3d? BuildingCorner()
+        {
+            var building = _view.Objects.Where(o => !o.Source.IsCircular).OrderBy(o => o.UMin).FirstOrDefault();
+            return building == null ? (Point3d?)null : P3(building.UMin, building.Source.BaseElevation);
+        }
 
         private double Th => _ctx.TextHeight;
 

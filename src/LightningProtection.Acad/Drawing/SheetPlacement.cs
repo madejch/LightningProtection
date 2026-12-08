@@ -33,7 +33,21 @@ namespace LightningProtection.Acad.Drawing
             /// <summary>Точка вставки части (для вида сбоку — левый край на ±0,000, для таблиц и текста — левый верхний угол).</summary>
             public Point3d Base;
             public Extents3d Extents;
+            /// <summary>Опорная точка при размещении: у вида сбоку — левый нижний угол здания, иначе точка вставки.</summary>
+            public Point3d Anchor;
         }
+
+        /// <summary>Код части в XData — по нему при перерисовке находится передвинутая вручную часть.</summary>
+        private static string KeyOf(PartKind kind) => kind switch
+        {
+            PartKind.Tables => TablesKey,
+            PartKind.Description => DescriptionKey,
+            _ => SideViewKey,
+        };
+
+        public const string TablesKey = "tables";
+        public const string DescriptionKey = "description";
+        public const string SideViewKey = "side-view";
 
         private readonly DrawContext _ctx;
         private readonly Editor _ed;
@@ -74,8 +88,10 @@ namespace LightningProtection.Acad.Drawing
             if (parts.Count > 1)
             {
                 Arrange(parts);
-                var status = Place(parts, parts[0].Base,
-                    $"{_system.Name}. Точка вставки листа (левый верхний угол таблиц)", true);
+                var side = parts.FirstOrDefault(p => p.Kind == PartKind.SideView && p.Anchor != p.Base);
+                var status = side != null
+                    ? Place(parts, side.Anchor, $"{_system.Name}. Точка вставки листа (левый нижний угол здания на виде сбоку)", true)
+                    : Place(parts, parts[0].Base, $"{_system.Name}. Точка вставки листа (левый верхний угол таблиц)", true);
                 if (status == PromptStatus.OK)
                     return;
                 if (status != PromptStatus.Keyword)
@@ -87,7 +103,7 @@ namespace LightningProtection.Acad.Drawing
 
             foreach (var part in parts)
             {
-                var status = Place(new[] { part }, part.Base, $"{_system.Name}. Точка вставки: {part.Title}", false);
+                var status = Place(new[] { part }, part.Anchor, $"{_system.Name}. Точка вставки: {part.Title}", false);
                 if (status != PromptStatus.OK)
                     Discard(new[] { part });
             }
@@ -117,19 +133,29 @@ namespace LightningProtection.Acad.Drawing
             }
         }
 
-        private void DrawPart(PartKind kind, Point2 origin)
+        /// <summary>Рисует часть от точки вставки; возвращает опорную точку для размещения.</summary>
+        private Point3d DrawPart(PartKind kind, Point2 origin)
         {
-            switch (kind)
+            var basePoint = new Point3d(origin.X, origin.Y, 0);
+            _ctx.PartKey = KeyOf(kind);
+            _ctx.PartBase = basePoint;
+            try
             {
-                case PartKind.Tables:
-                    SheetDrawer.DrawTables(_ctx, _system.Name, ReportBuilder.BuildTables(_project, _result), origin);
-                    break;
-                case PartKind.Description:
-                    SheetDrawer.DrawDescription(_ctx, _system.Name, DescriptionBuilder.Build(_project, _result, _template), origin);
-                    break;
-                default:
-                    SideViewDrawer.Draw(_ctx, _project, _result, origin, _sideScale);
-                    break;
+                switch (kind)
+                {
+                    case PartKind.Tables:
+                        SheetDrawer.DrawTables(_ctx, _system.Name, ReportBuilder.BuildTables(_project, _result), origin);
+                        return basePoint;
+                    case PartKind.Description:
+                        SheetDrawer.DrawDescription(_ctx, _system.Name, DescriptionBuilder.Build(_project, _result, _template), origin);
+                        return basePoint;
+                    default:
+                        return SideViewDrawer.Draw(_ctx, _project, _result, origin, _sideScale) ?? basePoint;
+                }
+            }
+            finally
+            {
+                _ctx.PartKey = null;
             }
         }
 
@@ -144,13 +170,13 @@ namespace LightningProtection.Acad.Drawing
                 {
                     PartKind.Tables => "таблицы расчёта",
                     PartKind.Description => "описательная часть",
-                    _ => "вид сбоку (левый край, отметка ±0,000)",
+                    _ => "вид сбоку (левый нижний угол здания)",
                 },
             };
             _ctx.Capture = part.Ids;
             try
             {
-                DrawPart(kind, new Point2(0, 0));
+                part.Anchor = DrawPart(kind, new Point2(0, 0));
             }
             finally
             {
@@ -230,6 +256,7 @@ namespace LightningProtection.Acad.Drawing
             foreach (var id in part.Ids)
                 ((Entity)_ctx.Tr.GetObject(id, OpenMode.ForWrite)).TransformBy(matrix);
             part.Base += displacement;
+            part.Anchor += displacement;
             part.Extents = new Extents3d(part.Extents.MinPoint + displacement, part.Extents.MaxPoint + displacement);
         }
 

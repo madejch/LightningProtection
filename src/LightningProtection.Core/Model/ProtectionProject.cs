@@ -1,27 +1,86 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Runtime.Serialization;
 
 namespace LightningProtection.Core.Model
 {
-    /// <summary>Стержневой молниеприёмник. Высота h отсчитывается от земли.</summary>
+    /// <summary>
+    /// Стержневой молниеприёмник. Задаётся полная высота h от планировочного нуля — она входит
+    /// в формулы зон. Мачта (h − отметка установки) — производная величина для вида сбоку и спецификации.
+    /// </summary>
     [DataContract]
-    public sealed class LightningRod
+    public sealed class LightningRod : INotifyPropertyChanged
     {
+        private double _height = 10;
+        private double _baseElevation;
+        private double _legacyMast;
+
         [DataMember] public string Name { get; set; } = "";
         [DataMember] public double X { get; set; }
         [DataMember] public double Y { get; set; }
 
-        /// <summary>Отметка установки (земля, кровля, площадка), м.</summary>
-        [DataMember] public double BaseElevation { get; set; }
+        /// <summary>Полная высота молниеприёмника h от планировочного нуля, м.</summary>
+        [DataMember]
+        public double Height
+        {
+            get => _height;
+            set
+            {
+                _height = value;
+                Changed(nameof(Height));
+                Changed(nameof(TotalHeight));
+                Changed(nameof(MastHeight));
+            }
+        }
 
-        /// <summary>Высота мачты над отметкой установки, м.</summary>
-        [DataMember] public double MastHeight { get; set; } = 10;
+        /// <summary>Отметка установки (земля, кровля, площадка), м. При её изменении h сохраняется, меняется мачта.</summary>
+        [DataMember]
+        public double BaseElevation
+        {
+            get => _baseElevation;
+            set
+            {
+                _baseElevation = value;
+                Changed(nameof(BaseElevation));
+                Changed(nameof(MastHeight));
+            }
+        }
 
         /// <summary>Высота задана вручную, подбор её не меняет.</summary>
         [DataMember] public bool IsHeightFixed { get; set; }
 
-        public double TotalHeight => BaseElevation + MastHeight;
+        /// <summary>Высота мачты над отметкой установки: h − отметка установки, м.</summary>
+        public double MastHeight
+        {
+            get => Height - BaseElevation;
+            set => Height = BaseElevation + value;
+        }
+
+        /// <summary>Полная высота h, м (то же, что <see cref="Height"/>).</summary>
+        public double TotalHeight => Height;
+
+        /// <summary>
+        /// Мачта в JSON: пишется для прежних версий плагина; при чтении старых чертежей, где высоты h ещё нет,
+        /// h восстанавливается как отметка установки + мачта.
+        /// </summary>
+        [DataMember(Name = "MastHeight")]
+        private double MastHeightData
+        {
+            get => MastHeight;
+            set => _legacyMast = value;
+        }
+
+        [OnDeserialized]
+        private void OnDeserialized(StreamingContext context)
+        {
+            if (_height <= 0 && _legacyMast > 0)
+                _height = _baseElevation + _legacyMast;
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        private void Changed(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
     /// <summary>Параметры оформления на чертеже.</summary>
@@ -100,10 +159,10 @@ namespace LightningProtection.Core.Model
         /// <summary>Шаг подбора высоты мачты, м.</summary>
         [DataMember] public double HeightStep { get; set; } = 0.5;
 
-        /// <summary>Минимальная высота мачты при подборе, м.</summary>
-        [DataMember] public double MinMastHeight { get; set; } = 2;
+        /// <summary>Начальная полная высота h при подборе, м (в JSON — прежнее имя MinMastHeight).</summary>
+        [DataMember(Name = "MinMastHeight")] public double MinRodHeight { get; set; } = 2;
 
-        /// <summary>Максимальная полная высота молниеприёмника при подборе, м.</summary>
+        /// <summary>Наибольшая полная высота h при подборе, м.</summary>
         [DataMember] public double MaxRodHeight { get; set; } = 60;
 
         [DataMember] public DrawingSettings Drawing { get; set; } = new DrawingSettings();
@@ -117,7 +176,7 @@ namespace LightningProtection.Core.Model
             Norm = Norm,
             ThunderstormHours = ThunderstormHours,
             HeightStep = HeightStep,
-            MinMastHeight = MinMastHeight,
+            MinRodHeight = MinRodHeight,
             MaxRodHeight = MaxRodHeight,
             Objects = system.Objects,
             Rods = system.Rods,

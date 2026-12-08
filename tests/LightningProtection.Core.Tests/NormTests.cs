@@ -124,5 +124,16 @@ namespace LightningProtection.Core.Tests
             Assert.Equal((p1.Hc + p2.Hc) / 2, mixed.Hc, 6);
             Assert.Equal((30 + 37.5) / 2, mixed.Rc, 6);
         }
+
+        [Fact]
+        public void Rd87_ZoneA_Pair_DifferentHeights_KeepsRcReduction()
+        {
+            // h1 = 20: L = 50 > 2h → rc1 = 21,2·[1 − 0,2·(50 − 40)/20] = 19,08.
+            // h2 = 25: L = 50 ≤ 2h → rc2 = r02 = 26,25.
+            var mixed = Rd87Norm.Instance.Pair(20, 25, 50, ZoneLevel.RdA);
+            Assert.Equal((19.08 + 26.25) / 2, mixed.Rc, 6);
+            Assert.Contains("rc = (rc1 + rc2)/2", Rd87Norm.Instance.PairFormula(20, 25, 50, ZoneLevel.RdA).Hc);
+            Assert.EndsWith("rc = (r01 + r02)/2", Rd87Norm.Instance.PairFormula(20, 25, 30, ZoneLevel.RdA).Hc);
+        }
     }
 }

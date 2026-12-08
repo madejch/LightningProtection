@@ -109,9 +109,85 @@ namespace LightningProtection.Acad
                     X = point.X,
                     Y = point.Y,
                     BaseElevation = baseElevation.Value,
-                    MastHeight = 10,
+                    Height = baseElevation.Value + 10,
                 });
             }
+        }
+
+        /// <summary>Новое место молниеприёмника; высота, отметка установки и обозначение сохраняются.</summary>
+        public void Relocate(LightningRod rod)
+        {
+            var point = AskPointFrom($"\nНовое место {rod.Name}: ", new Point2(rod.X, rod.Y));
+            if (point == null)
+                return;
+            rod.X = point.X;
+            rod.Y = point.Y;
+        }
+
+        /// <summary>
+        /// Новое место объекта. Свеча и клапан — новая ось. Здание — новая полилиния контура
+        /// или смещение двумя точками (ключ «Сместить»). Отметки и параметры защиты сохраняются.
+        /// </summary>
+        public void Relocate(ProtectedObject obj)
+        {
+            if (obj.IsCircular)
+            {
+                var point = AskPointFrom($"\nНовая ось «{obj.Name}»: ", obj.Center);
+                if (point != null)
+                    obj.Center = point;
+                return;
+            }
+
+            var options = new PromptEntityOptions($"\nВыберите новую полилинию контура «{obj.Name}» или ");
+            options.SetRejectMessage("\nНужна полилиния.");
+            options.AddAllowedClass(typeof(Polyline), true);
+            options.Keywords.Add("Displace", "Сместить", "Сместить");
+            options.AppendKeywordsToMessage = true;
+            var selection = _ed.GetEntity(options);
+            if (selection.Status == PromptStatus.Keyword)
+            {
+                var from = AskPoint("\nБазовая точка смещения: ");
+                if (from == null)
+                    return;
+                var to = AskPointFrom("\nВторая точка смещения: ", from);
+                if (to == null)
+                    return;
+                obj.Contour = obj.Contour.Select(p => new Point2(p.X + to.X - from.X, p.Y + to.Y - from.Y)).ToList();
+                return;
+            }
+            if (selection.Status != PromptStatus.OK)
+                return;
+
+            List<Point2> contour;
+            using (var tr = _db.TransactionManager.StartTransaction())
+            {
+                contour = ReadContour((Polyline)tr.GetObject(selection.ObjectId, OpenMode.ForRead));
+                tr.Commit();
+            }
+            if (contour.Count < 3)
+            {
+                _ed.WriteMessage("\nУ контура меньше трёх вершин.");
+                return;
+            }
+            obj.Contour = contour;
+        }
+
+        /// <summary>Точка в метрах с «резиновой нитью» от прежнего положения (тоже в метрах).</summary>
+        private Point2? AskPointFrom(string message, Point2 from)
+        {
+            var wcsToUcs = _ed.CurrentUserCoordinateSystem.Inverse();
+            var options = new PromptPointOptions(message)
+            {
+                AllowNone = true,
+                UseBasePoint = true,
+                UseDashedLine = true,
+                BasePoint = new Point3d(from.X * Upm, from.Y * Upm, 0).TransformBy(wcsToUcs),
+            };
+            var result = _ed.GetPoint(options);
+            if (result.Status != PromptStatus.OK)
+                return null;
+            var wcs = result.Value.TransformBy(_ed.CurrentUserCoordinateSystem);
+            return new Point2(wcs.X / Upm, wcs.Y / Upm);
         }
 
         /// <summary>Точка в единицах чертежа (МСК) для размещения вида, таблиц и текста.</summary>

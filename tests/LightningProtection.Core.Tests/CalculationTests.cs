@@ -19,8 +19,8 @@ namespace LightningProtection.Core.Tests
             project.Objects.Add(building);
             project.Objects.Add(ObjectPresets.GasVent("Продувочная свеча ГРУ", new Point2(28, 6), 6));
             project.Objects.Add(ObjectPresets.BreathingValve("Дыхательный клапан резервуара ДТ", new Point2(40, 6), 4));
-            project.Rods.Add(new LightningRod { Name = "М1", X = -2, Y = 6, MastHeight = 10 });
-            project.Rods.Add(new LightningRod { Name = "М2", X = 32, Y = 6, MastHeight = 10 });
+            project.Rods.Add(new LightningRod { Name = "М1", X = -2, Y = 6, Height = 10 });
+            project.Rods.Add(new LightningRod { Name = "М2", X = 32, Y = 6, Height = 10 });
             return project;
         }
 
@@ -28,7 +28,7 @@ namespace LightningProtection.Core.Tests
         public void SingleRod_CoversCircleInside_AndNotOutside()
         {
             var project = new ProtectionProject { Norm = NormKind.Rd87 };
-            project.Rods.Add(new LightningRod { Name = "М1", MastHeight = 20 });
+            project.Rods.Add(new LightningRod { Name = "М1", Height = 20 });
             // На hx = 7,5 м радиус зоны Б: 1,5 (20 − 7,5 / 0,92) ≈ 17,77 м
             project.Objects.Add(ObjectPresets.GasVent("Свеча", new Point2(10, 0), 2.5));
             project.Objects[0].RdZone = RdZone.B;
@@ -47,8 +47,8 @@ namespace LightningProtection.Core.Tests
             var building = ObjectPresets.Building("Здание", 6);
             building.Contour = new List<Point2> { new(-1, -2), new(31, -2), new(31, 2), new(-1, 2) };
             project.Objects.Add(building);
-            project.Rods.Add(new LightningRod { Name = "М1", X = 0, Y = 0, MastHeight = 15 });
-            project.Rods.Add(new LightningRod { Name = "М2", X = 30, Y = 0, MastHeight = 15 });
+            project.Rods.Add(new LightningRod { Name = "М1", X = 0, Y = 0, Height = 15 });
+            project.Rods.Add(new LightningRod { Name = "М2", X = 30, Y = 0, Height = 15 });
 
             var result = ProtectionCalculator.Calculate(project);
             Assert.True(result.AllProtected);
@@ -64,11 +64,11 @@ namespace LightningProtection.Core.Tests
             var optimization = HeightOptimizer.Optimize(project);
             Assert.True(optimization.Success, optimization.Message);
 
-            var found = optimization.MastHeight;
-            Assert.All(project.Rods, r => Assert.Equal(found, r.MastHeight));
+            var found = optimization.RodHeight;
+            Assert.All(project.Rods, r => Assert.Equal(found, r.Height));
 
             foreach (var rod in project.Rods)
-                rod.MastHeight = found - project.HeightStep;
+                rod.Height = found - project.HeightStep;
             Assert.False(ProtectionCalculator.Calculate(project).AllProtected);
         }
 
@@ -77,10 +77,10 @@ namespace LightningProtection.Core.Tests
         {
             var project = GruProject();
             project.Rods[0].IsHeightFixed = true;
-            project.Rods[0].MastHeight = 25;
+            project.Rods[0].Height = 25;
             var optimization = HeightOptimizer.Optimize(project);
             Assert.True(optimization.Success, optimization.Message);
-            Assert.Equal(25, project.Rods[0].MastHeight);
+            Assert.Equal(25, project.Rods[0].Height);
         }
 
         [Fact]
@@ -150,7 +150,7 @@ namespace LightningProtection.Core.Tests
             ProtectionProject Project(double d, SpaceShape shape)
             {
                 var project = new ProtectionProject { Norm = NormKind.Rd87 };
-                project.Rods.Add(new LightningRod { Name = "Мл1", MastHeight = 20 });
+                project.Rods.Add(new LightningRod { Name = "Мл1", Height = 20 });
                 var vent = ObjectPresets.GasVent("Свеча", new Point2(d, 0), 6);
                 vent.Shape = shape;
                 project.Objects.Add(vent);
@@ -207,8 +207,8 @@ namespace LightningProtection.Core.Tests
             // по РД-87 остаются только круги одиночных мачт, по СО 153 добавляется выступ lx.
             var rods = new List<LightningRod>
             {
-                new LightningRod { X = 0, Y = 0, MastHeight = 20 },
-                new LightningRod { X = 30, Y = 0, MastHeight = 20 },
+                new LightningRod { X = 0, Y = 0, Height = 20 },
+                new LightningRod { X = 30, Y = 0, Height = 20 },
             };
             var rd = new PlanZoneBuilder(Norms.Rd87Norm.Instance).Build(rods, ZoneLevel.RdB, 17.5);
             var rx = Norms.Rd87Norm.Instance.Single(20, ZoneLevel.RdB).Rx(17.5);
@@ -330,14 +330,14 @@ namespace LightningProtection.Core.Tests
             var building = ObjectPresets.Building("Котельная", 9);
             building.Contour = new List<Point2> { new(0, 0), new(24, 0), new(24, 12), new(0, 12) };
             boiler.Objects.Add(building);
-            boiler.Rods.Add(new LightningRod { Name = "Мл1", X = -2, Y = 6, MastHeight = 18 });
-            boiler.Rods.Add(new LightningRod { Name = "Мл2", X = 26, Y = 6, MastHeight = 18 });
+            boiler.Rods.Add(new LightningRod { Name = "Мл1", X = -2, Y = 6, Height = 18 });
+            boiler.Rods.Add(new LightningRod { Name = "Мл2", X = 26, Y = 6, Height = 18 });
 
             var store = project.AddSystem("Склад");
             var shed = ObjectPresets.Building("Склад", 6);
             shed.Contour = new List<Point2> { new(200, 0), new(212, 0), new(212, 8), new(200, 8) };
             store.Objects.Add(shed);
-            store.Rods.Add(new LightningRod { Name = "Мл3", X = 206, Y = 4, MastHeight = 14 });
+            store.Rods.Add(new LightningRod { Name = "Мл3", X = 206, Y = 4, Height = 14 });
 
             var boilerResult = ProtectionCalculator.Calculate(project.ForSystem(boiler));
             var storeResult = ProtectionCalculator.Calculate(project.ForSystem(store));
@@ -351,8 +351,47 @@ namespace LightningProtection.Core.Tests
 
             // Подбор высоты меняет мачты только своего участка.
             HeightOptimizer.Optimize(project.ForSystem(store));
-            Assert.Equal(18, boiler.Rods[0].MastHeight);
+            Assert.Equal(18, boiler.Rods[0].Height);
             Assert.Equal("Склад", project.ForSystem(store).Title);
+        }
+
+        [Fact]
+        public void Rod_HeightIsPrimary_MastFollowsBaseElevation()
+        {
+            var rod = new LightningRod { BaseElevation = 12, Height = 20 };
+            Assert.Equal(8, rod.MastHeight, 6);
+            rod.BaseElevation = 15;
+            Assert.Equal(20, rod.Height, 6);
+            Assert.Equal(5, rod.MastHeight, 6);
+        }
+
+        [Fact]
+        public void Serializer_ReadsOldDrawing_HeightFromBasePlusMast()
+        {
+            var project = new ProtectionProject();
+            project.EnsureSystems();
+            project.Systems[0].Rods.Add(new LightningRod { Name = "Мл1", BaseElevation = 12, Height = 20 });
+            var json = ProjectSerializer.ToJson(project);
+            // Старый формат: высоты h нет, есть только мачта.
+            var old = System.Text.RegularExpressions.Regex.Replace(json, "\"Height\":[0-9.]+,?", "");
+            Assert.DoesNotContain("\"Height\"", old);
+            var rod = ProjectSerializer.FromJson(old).Systems[0].Rods[0];
+            Assert.Equal(20, rod.Height, 6);
+            Assert.Equal(8, rod.MastHeight, 6);
+            Assert.Equal(20, ProjectSerializer.Clone(project).Systems[0].Rods[0].Height, 6);
+        }
+
+        [Fact]
+        public void Optimizer_SameFullHeight_SkipsHeightsBelowRoof()
+        {
+            var project = GruProject();
+            project.MinRodHeight = 2;
+            project.Rods[0].BaseElevation = 7;
+            var optimization = HeightOptimizer.Optimize(project);
+            Assert.True(optimization.Success, optimization.Message);
+            Assert.True(optimization.RodHeight > 7);
+            Assert.All(project.Rods, r => Assert.Equal(optimization.RodHeight, r.Height));
+            Assert.Equal(optimization.RodHeight - 7, project.Rods[0].MastHeight, 6);
         }
     }
 }

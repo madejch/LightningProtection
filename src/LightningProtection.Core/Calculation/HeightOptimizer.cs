@@ -7,18 +7,26 @@ namespace LightningProtection.Core.Calculation
     public sealed class OptimizationResult
     {
         public bool Success { get; set; }
-        /// <summary>Подобранная высота мачт (для молниеприёмников без фиксированной высоты), м.</summary>
-        public double MastHeight { get; set; }
+        /// <summary>Подобранная полная высота h молниеприёмников без фиксированной высоты, м.</summary>
+        public double RodHeight { get; set; }
         public CalculationResult Calculation { get; set; } = null!;
         public string Message { get; set; } = "";
     }
 
     /// <summary>
-    /// Подбор минимальной высоты мачт: все молниеприёмники без фиксированной высоты получают
-    /// одинаковую высоту мачты, которая перебирается с шагом проекта до полной защиты всех объектов.
+    /// Подбор минимальной высоты: все молниеприёмники без фиксированной высоты получают одинаковую
+    /// полную высоту h от планировочного нуля. Она перебирается от <see cref="ProtectionProject.MinRodHeight"/>
+    /// с шагом <see cref="ProtectionProject.HeightStep"/> до <see cref="ProtectionProject.MaxRodHeight"/>, пока все
+    /// объекты не окажутся защищены. Шаги, при которых h не выше отметки установки какого-либо
+    /// молниеприёмника (мачта получилась бы нулевой или отрицательной), пропускаются.
     /// </summary>
     public static class HeightOptimizer
     {
+        /// <summary>Наименьшая мачта, при которой молниеприёмник имеет смысл, м.</summary>
+        private const double MinMast = 1e-3;
+
+        private static string Fmt(double value) => Report.Fmt.N(value, "0.0#");
+
         public static OptimizationResult Optimize(ProtectionProject project)
         {
             var adjustable = project.Rods.Where(r => !r.IsHeightFixed).ToList();
@@ -33,41 +41,56 @@ namespace LightningProtection.Core.Calculation
                 };
             }
 
-            var original = adjustable.Select(r => r.MastHeight).ToArray();
+            var original = adjustable.Select(r => r.Height).ToArray();
             var step = project.HeightStep > 0 ? project.HeightStep : 0.5;
-            var maxMast = project.MaxRodHeight - adjustable.Max(r => r.BaseElevation);
+            var highestBase = adjustable.Max(r => r.BaseElevation);
             CalculationResult? last = null;
+            var tried = 0;
 
             for (var k = 0; ; k++)
             {
-                var mast = Math.Round(project.MinMastHeight + k * step, 3);
-                if (mast > maxMast + 1e-9)
+                var h = Math.Round(project.MinRodHeight + k * step, 3);
+                if (h > project.MaxRodHeight + 1e-9)
                     break;
+                if (h < highestBase + MinMast)
+                    continue;
 
+                tried++;
                 foreach (var rod in adjustable)
-                    rod.MastHeight = mast;
+                    rod.Height = h;
                 last = ProtectionCalculator.Calculate(project);
-                if (last.AllProtected)
+                if (!last.AllProtected)
+                    continue;
+
+                var message = $"Подобрана высота молниеприёмников h = {Fmt(h)} м от планировочного нуля " +
+                              $"(перебор от {Fmt(project.MinRodHeight)} м с шагом {Fmt(step)} м).\n" +
+                              "Мачта над отметкой установки: " +
+                              string.Join(", ", adjustable.Select(r => $"{r.Name} — {Fmt(r.MastHeight)} м")) + ".";
+                if (tried == 1)
+                    message += "\nОбъекты защищены уже на первом проверенном шаге — меньшую h подбор не проверял. " +
+                               (h > project.MinRodHeight + 1e-9
+                                   ? $"Меньше нельзя: h должна быть выше отметки установки {Fmt(highestBase)} м."
+                                   : "Чтобы найти минимум, уменьшите «h от».");
+                return new OptimizationResult
                 {
-                    return new OptimizationResult
-                    {
-                        Success = true,
-                        MastHeight = mast,
-                        Calculation = last,
-                        Message = $"Подобрана высота мачт {mast:0.0#} м.",
-                    };
-                }
+                    Success = true,
+                    RodHeight = h,
+                    Calculation = last,
+                    Message = message,
+                };
             }
 
             for (var i = 0; i < adjustable.Count; i++)
-                adjustable[i].MastHeight = original[i];
+                adjustable[i].Height = original[i];
 
             return new OptimizationResult
             {
                 Success = false,
                 Calculation = last ?? ProtectionCalculator.Calculate(project),
-                Message = $"Не удалось защитить все объекты при полной высоте молниеприёмников до {project.MaxRodHeight:0.#} м. " +
-                          "Добавьте молниеприёмники или измените их расстановку.",
+                Message = tried == 0
+                    ? $"Подбор не выполнен: предел h = {Fmt(project.MaxRodHeight)} м не выше отметки установки {Fmt(highestBase)} м."
+                    : $"Не удалось защитить все объекты: h перебрана от {Fmt(project.MinRodHeight)} до {Fmt(project.MaxRodHeight)} м. " +
+                      "Высоты возвращены к прежним. Добавьте молниеприёмники или измените их расстановку.",
             };
         }
     }
