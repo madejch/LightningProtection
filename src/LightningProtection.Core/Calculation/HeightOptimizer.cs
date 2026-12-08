@@ -18,12 +18,12 @@ namespace LightningProtection.Core.Calculation
     /// полную высоту h от планировочного нуля. Она перебирается от <see cref="ProtectionProject.MinRodHeight"/>
     /// с шагом <see cref="ProtectionProject.HeightStep"/> до <see cref="ProtectionProject.MaxRodHeight"/>, пока все
     /// объекты не окажутся защищены. Шаги, при которых h не выше отметки установки какого-либо
-    /// молниеприёмника (мачта получилась бы нулевой или отрицательной), пропускаются.
+    /// молниеприёмника (высота молниеотвода получилась бы нулевой или отрицательной), пропускаются.
     /// </summary>
     public static class HeightOptimizer
     {
-        /// <summary>Наименьшая мачта, при которой молниеприёмник имеет смысл, м.</summary>
-        private const double MinMast = 1e-3;
+        /// <summary>Наименьшая высота молниеотвода над отметкой установки, м.</summary>
+        private const double MinAboveBase = 1e-3;
 
         private static string Fmt(double value) => Report.Fmt.N(value, "0.0#");
 
@@ -52,7 +52,7 @@ namespace LightningProtection.Core.Calculation
                 var h = Math.Round(project.MinRodHeight + k * step, 3);
                 if (h > project.MaxRodHeight + 1e-9)
                     break;
-                if (h < highestBase + MinMast)
+                if (h < highestBase + MinAboveBase)
                     continue;
 
                 tried++;
@@ -64,8 +64,8 @@ namespace LightningProtection.Core.Calculation
 
                 var message = $"Подобрана высота молниеприёмников h = {Fmt(h)} м от планировочного нуля " +
                               $"(перебор от {Fmt(project.MinRodHeight)} м с шагом {Fmt(step)} м).\n" +
-                              "Мачта над отметкой установки: " +
-                              string.Join(", ", adjustable.Select(r => $"{r.Name} — {Fmt(r.MastHeight)} м")) + ".";
+                              "Высота молниеотвода над отметкой установки: " +
+                              string.Join(", ", adjustable.Select(r => $"{r.Name} — {Fmt(r.HeightAboveBase)} м")) + ".";
                 if (tried == 1)
                     message += "\nОбъекты защищены уже на первом проверенном шаге — меньшую h подбор не проверял. " +
                                (h > project.MinRodHeight + 1e-9

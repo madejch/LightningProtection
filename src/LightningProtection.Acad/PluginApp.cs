@@ -11,23 +11,12 @@ namespace LightningProtection.Acad
     {
         /// <summary>
         /// Исключение из Initialize AutoCAD считает ошибкой загрузки и не регистрирует команды,
-        /// поэтому шрифт и лента подключаются с перехватом ошибок.
+        /// поэтому лента подключается с перехватом ошибок.
         /// </summary>
         public void Initialize()
         {
             var ed = Application.DocumentManager.MdiActiveDocument?.Editor;
             ed?.WriteMessage("\nМолниезащита загружена: вкладка «Молниезащита» на ленте, команды LPROT, LPROTDRAW, LPROTREPORT, LPROTCLEAR.\n");
-
-            try
-            {
-                var fontMessage = FontInstaller.EnsureInstalled();
-                if (fontMessage != null)
-                    ed?.WriteMessage(fontMessage + "\n");
-            }
-            catch (System.Exception ex)
-            {
-                ed?.WriteMessage($"Шрифт {FontInstaller.FontFace} не установлен: {ex.Message}\n");
-            }
 
             try
             {

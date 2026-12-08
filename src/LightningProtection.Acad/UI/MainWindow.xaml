@@ -70,7 +70,7 @@
                 </WrapPanel>
                 <WrapPanel Margin="0,6,0,0">
                     <TextBlock VerticalAlignment="Center" Foreground="Gray"
-                               Text="Участки считаются и рисуются отдельно: мачты одного участка не участвуют в зонах другого." />
+                               Text="Участки считаются и рисуются отдельно: молниеприёмники одного участка не участвуют в зонах другого." />
                     <TextBlock Text="Перенести выбранный объект или молниеприёмник в участок:" VerticalAlignment="Center" Margin="12,0,0,0" />
                     <ComboBox x:Name="MoveTargetBox" Width="180" Margin="4,0,6,0" DisplayMemberPath="Name" />
                     <Button Content="Перенести" Click="MoveSelected_Click" />
@@ -134,16 +134,16 @@
                                 ToolTip="Указать новое положение выбранного молниеприёмника; высота и обозначение сохраняются" />
                         <Button Content="Удалить" Click="DeleteRod_Click" />
                         <TextBlock VerticalAlignment="Center" Foreground="Gray"
-                                   Text="h — от планировочного нуля; мачта = h − отметка установки. Подбор меняет h без отметки «Фикс.». Координаты — в метрах." />
+                                   Text="h — от планировочного нуля; высота молниеотвода = h − отметка установки. Подбор меняет h без отметки «Фикс.». Координаты — в метрах." />
                     </WrapPanel>
                     <DataGrid x:Name="RodsGrid">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Обозначение" Binding="{Binding Name}" Width="*" />
                             <DataGridTextColumn Header="X, м" Binding="{Binding X, StringFormat=0.###}" Width="90" />
                             <DataGridTextColumn Header="Y, м" Binding="{Binding Y, StringFormat=0.###}" Width="90" />
+                            <DataGridTextColumn Header="Отметка установки, м" Binding="{Binding BaseElevation}" Width="130" />
                             <DataGridTextColumn Header="h от нуля, м" Binding="{Binding Height}" Width="90" />
-                            <DataGridTextColumn Header="Отм. установки, м" Binding="{Binding BaseElevation}" Width="120" />
-                            <DataGridTextColumn Header="Мачта, м" Binding="{Binding MastHeight, Mode=OneWay, StringFormat=0.##}" IsReadOnly="True" Width="80" />
+                            <DataGridTextColumn Header="Высота молниеотвода, м" Binding="{Binding HeightAboveBase, Mode=OneWay, StringFormat=0.##}" IsReadOnly="True" Width="150" />
                             <DataGridCheckBoxColumn Header="Фикс." Binding="{Binding IsHeightFixed}" Width="50" />
                         </DataGrid.Columns>
                     </DataGrid>

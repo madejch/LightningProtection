@@ -28,18 +28,7 @@ foreach ($version in $targets.Keys) {
     New-Item -ItemType Directory -Force $destination | Out-Null
     Copy-Item "$source\*" $destination -Exclude '*.pdb'
 }
-# Шрифт GOST Common (прямой и наклонный): из папки fonts репозитория или из шрифтов Windows
-# на машине сборки. Плагин пишет наклонным и установит шрифт пользователю, у которого его нет.
-foreach ($fontName in 'GOST Common.ttf', 'GOST Common Italic.ttf') {
-    $fontSource = @((Join-Path $root "fonts\$fontName"), (Join-Path $env:WINDIR "Fonts\$fontName"),
-        (Join-Path $env:LOCALAPPDATA "Microsoft\Windows\Fonts\$fontName")) | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if ($fontSource) {
-        New-Item -ItemType Directory -Force (Join-Path $bundle 'Contents\Fonts') | Out-Null
-        Copy-Item $fontSource (Join-Path $bundle "Contents\Fonts\$fontName")
-    } else {
-        Write-Warning "Шрифт $fontName не найден — пакет собран без него."
-    }
-}
+# Шрифт ISOCPEUR ставится вместе с AutoCAD — в пакет его класть не нужно.
 
 Write-Host "Пакет: $bundle"
 

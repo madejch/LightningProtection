@@ -24,7 +24,7 @@ PowerShell и выполните (снимает пометку «файл из 
     Get-ChildItem "$env:APPDATA\Autodesk\ApplicationPlugins\LightningProtection.bundle" -Recurse | Unblock-File
 Затем снова запустите AutoCAD.
 
-Шрифт GOST Common плагин установит сам при первом запуске, если его нет в системе.
+Шрифт ISOCPEUR ставится вместе с AutoCAD, отдельно его устанавливать не нужно.
 
 УДАЛЕНИЕ
 

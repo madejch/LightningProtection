@@ -38,7 +38,7 @@ namespace LightningProtection.Core.Report
                     $"   — {o.Object.Name}: {ReportBuilder.DescribeSpace(o.Object)}, высота проверки {o.Section.Name} = {Fmt.M(o.Hx)} м, требуемая защита — {o.Level.Title()};")),
                 ["RODS_COUNT"] = project.Rods.Count.ToString(),
                 ["RODS"] = string.Join("\n", project.Rods.Select(r =>
-                    $"   — {r.Name}: мачта {Fmt.M(r.MastHeight)} м на отм. {Fmt.Elev(r.BaseElevation)}, полная высота h = {Fmt.M(r.TotalHeight)} м;")),
+                    $"   — {r.Name}: отметка установки {Fmt.Elev(r.BaseElevation)}, h = {Fmt.M(r.TotalHeight)} м от планировочного нуля, высота молниеотвода {Fmt.M(r.HeightAboveBase)} м;")),
                 ["FORMULAS"] = Formulas(project, result),
                 ["CONCLUSION"] = Conclusion(result),
             };

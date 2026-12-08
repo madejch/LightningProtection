@@ -188,7 +188,7 @@ namespace LightningProtection.Acad.Drawing
                 new Point3d(dimX, P3(edge, 0).Y, 0), Math.PI / 2, source.IsHemisphere ? "R=<>" : "H=<>", 1 / _k);
         }
 
-        /// <summary>Молниеприёмник: мачта, выноска Млn, размер полной высоты h.</summary>
+        /// <summary>Молниеприёмник: вертикаль от отметки установки до верха, выноска Млn, размер полной высоты h.</summary>
         private void DrawRod(SideRod rod)
         {
             _ctx.Polyline(new[] { P(rod.U, rod.Base), P(rod.U, rod.Top) }, false, DrawContext.LayerRods);
@@ -284,12 +284,12 @@ namespace LightningProtection.Acad.Drawing
                 return (uLeft, P3(uLeft, 0).X - gap);
             if (!Busy(uRight, uRight + clearance))
                 return (uRight, P3(uRight, 0).X + gap);
-            // Левее помехи, с запасом на её собственный размер (у мачты он тоже слева).
+            // Левее помехи, с запасом на её собственный размер (у молниеприёмника он тоже слева).
             var obstacle = Obstacles(uLeft - clearance, uLeft).Min();
             return (uLeft, P3(obstacle, 0).X - gap * 2.2);
         }
 
-        /// <summary>Вертикали мачт и грани объектов строго внутри интервала (a; b).</summary>
+        /// <summary>Вертикали молниеприёмников и грани объектов строго внутри интервала (a; b).</summary>
         private IEnumerable<double> Obstacles(double a, double b)
             => _view.Rods.Select(r => r.U)
                 .Concat(_view.Objects.SelectMany(o => new[] { o.UMin, o.UMax }))

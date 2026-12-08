@@ -145,7 +145,7 @@ namespace LightningProtection.Core.Tests
         [Fact]
         public void Hemisphere_IsCheckedOverItsHeight_AndIsLessStrictThanCylinder()
         {
-            // Мачта h = 20 м, зона Б; свеча с обрезом +6,000 на расстоянии d.
+            // Молниеприёмник h = 20 м, зона Б; свеча с обрезом +6,000 на расстоянии d.
             // Цилиндр 5 × 5 м защищён при d ≤ 7,07 м, полусфера R = 5 м — примерно до 10,6 м.
             ProtectionProject Project(double d, SpaceShape shape)
             {
@@ -186,7 +186,7 @@ namespace LightningProtection.Core.Tests
         [Fact]
         public void Neighbors_RodInsideTriangle_IsNotPairedAcross()
         {
-            // Треугольник из трёх мачт и четвёртая в центре: пары только по рёбрам триангуляции.
+            // Треугольник из трёх молниеприёмников и четвёртая в центре: пары только по рёбрам триангуляции.
             var rods = new List<LightningRod>
             {
                 new LightningRod { X = 0, Y = 0 },
@@ -203,8 +203,8 @@ namespace LightningProtection.Core.Tests
         [Fact]
         public void Rd87_HasNoSpurAboveHc_So153_Has()
         {
-            // Две мачты h = 20 м на 30 м: зона Б, hc = 18,4 − 0,14·10 = 17 м. На hx = 17,5 м (выше hc)
-            // по РД-87 остаются только круги одиночных мачт, по СО 153 добавляется выступ lx.
+            // Два молниеприёмника h = 20 м на 30 м: зона Б, hc = 18,4 − 0,14·10 = 17 м. На hx = 17,5 м (выше hc)
+            // по РД-87 остаются только круги одиночных молниеприёмников, по СО 153 добавляется выступ lx.
             var rods = new List<LightningRod>
             {
                 new LightningRod { X = 0, Y = 0, Height = 20 },
@@ -323,7 +323,7 @@ namespace LightningProtection.Core.Tests
         [Fact]
         public void Systems_AreCalculatedIndependently()
         {
-            // Два здания в 200 м друг от друга, у каждого свои мачты. Мачта склада не должна
+            // Два здания в 200 м друг от друга, у каждого свои молниеприёмники. Молниеприёмник склада не должен
             // попадать в пары, таблицы и зону котельной, и наоборот.
             var project = new ProtectionProject { Norm = NormKind.Rd87 };
             var boiler = project.AddSystem("Котельная");
@@ -349,7 +349,7 @@ namespace LightningProtection.Core.Tests
             Assert.Equal("hx", Assert.Single(storeResult.Sections).Name);
             Assert.True(boilerResult.Sections[0].Zone.EnvelopeInternal.MaxX < 150);
 
-            // Подбор высоты меняет мачты только своего участка.
+            // Подбор высоты меняет молниеприёмники только своего участка.
             HeightOptimizer.Optimize(project.ForSystem(store));
             Assert.Equal(18, boiler.Rods[0].Height);
             Assert.Equal("Склад", project.ForSystem(store).Title);
@@ -359,25 +359,25 @@ namespace LightningProtection.Core.Tests
         public void Rod_HeightIsPrimary_MastFollowsBaseElevation()
         {
             var rod = new LightningRod { BaseElevation = 12, Height = 20 };
-            Assert.Equal(8, rod.MastHeight, 6);
+            Assert.Equal(8, rod.HeightAboveBase, 6);
             rod.BaseElevation = 15;
             Assert.Equal(20, rod.Height, 6);
-            Assert.Equal(5, rod.MastHeight, 6);
+            Assert.Equal(5, rod.HeightAboveBase, 6);
         }
 
         [Fact]
-        public void Serializer_ReadsOldDrawing_HeightFromBasePlusMast()
+        public void Serializer_ReadsOldDrawing_HeightFromBasePlusLegacyValue()
         {
             var project = new ProtectionProject();
             project.EnsureSystems();
             project.Systems[0].Rods.Add(new LightningRod { Name = "Мл1", BaseElevation = 12, Height = 20 });
             var json = ProjectSerializer.ToJson(project);
-            // Старый формат: высоты h нет, есть только мачта.
+            // Старый формат: высоты h нет, есть только высота над отметкой установки (MastHeight).
             var old = System.Text.RegularExpressions.Regex.Replace(json, "\"Height\":[0-9.]+,?", "");
             Assert.DoesNotContain("\"Height\"", old);
             var rod = ProjectSerializer.FromJson(old).Systems[0].Rods[0];
             Assert.Equal(20, rod.Height, 6);
-            Assert.Equal(8, rod.MastHeight, 6);
+            Assert.Equal(8, rod.HeightAboveBase, 6);
             Assert.Equal(20, ProjectSerializer.Clone(project).Systems[0].Rods[0].Height, 6);
         }
 
@@ -391,7 +391,7 @@ namespace LightningProtection.Core.Tests
             Assert.True(optimization.Success, optimization.Message);
             Assert.True(optimization.RodHeight > 7);
             Assert.All(project.Rods, r => Assert.Equal(optimization.RodHeight, r.Height));
-            Assert.Equal(optimization.RodHeight - 7, project.Rods[0].MastHeight, 6);
+            Assert.Equal(optimization.RodHeight - 7, project.Rods[0].HeightAboveBase, 6);
         }
     }
 }

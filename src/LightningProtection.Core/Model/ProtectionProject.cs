@@ -7,14 +7,14 @@ namespace LightningProtection.Core.Model
 {
     /// <summary>
     /// Стержневой молниеприёмник. Задаётся полная высота h от планировочного нуля — она входит
-    /// в формулы зон. Мачта (h − отметка установки) — производная величина для вида сбоку и спецификации.
+    /// в формулы зон. Высота молниеотвода (h − отметка установки) — производная величина для вида сбоку и спецификации.
     /// </summary>
     [DataContract]
     public sealed class LightningRod : INotifyPropertyChanged
     {
         private double _height = 10;
         private double _baseElevation;
-        private double _legacyMast;
+        private double _legacyAboveBase;
 
         [DataMember] public string Name { get; set; } = "";
         [DataMember] public double X { get; set; }
@@ -30,11 +30,11 @@ namespace LightningProtection.Core.Model
                 _height = value;
                 Changed(nameof(Height));
                 Changed(nameof(TotalHeight));
-                Changed(nameof(MastHeight));
+                Changed(nameof(HeightAboveBase));
             }
         }
 
-        /// <summary>Отметка установки (земля, кровля, площадка), м. При её изменении h сохраняется, меняется мачта.</summary>
+        /// <summary>Отметка установки (земля, кровля, площадка), м. При её изменении h сохраняется, меняется высота молниеотвода.</summary>
         [DataMember]
         public double BaseElevation
         {
@@ -43,15 +43,15 @@ namespace LightningProtection.Core.Model
             {
                 _baseElevation = value;
                 Changed(nameof(BaseElevation));
-                Changed(nameof(MastHeight));
+                Changed(nameof(HeightAboveBase));
             }
         }
 
         /// <summary>Высота задана вручную, подбор её не меняет.</summary>
         [DataMember] public bool IsHeightFixed { get; set; }
 
-        /// <summary>Высота мачты над отметкой установки: h − отметка установки, м.</summary>
-        public double MastHeight
+        /// <summary>Высота молниеотвода над отметкой установки: h − отметка установки, м.</summary>
+        public double HeightAboveBase
         {
             get => Height - BaseElevation;
             set => Height = BaseElevation + value;
@@ -61,21 +61,21 @@ namespace LightningProtection.Core.Model
         public double TotalHeight => Height;
 
         /// <summary>
-        /// Мачта в JSON: пишется для прежних версий плагина; при чтении старых чертежей, где высоты h ещё нет,
-        /// h восстанавливается как отметка установки + мачта.
+        /// Высота над отметкой установки в JSON под прежним именем MastHeight: пишется для прежних версий плагина;
+        /// при чтении старых чертежей, где высоты h ещё нет, h = отметка установки + это значение.
         /// </summary>
         [DataMember(Name = "MastHeight")]
-        private double MastHeightData
+        private double LegacyHeightAboveBase
         {
-            get => MastHeight;
-            set => _legacyMast = value;
+            get => HeightAboveBase;
+            set => _legacyAboveBase = value;
         }
 
         [OnDeserialized]
         private void OnDeserialized(StreamingContext context)
         {
-            if (_height <= 0 && _legacyMast > 0)
-                _height = _baseElevation + _legacyMast;
+            if (_height <= 0 && _legacyAboveBase > 0)
+                _height = _baseElevation + _legacyAboveBase;
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -112,7 +112,7 @@ namespace LightningProtection.Core.Model
 
     /// <summary>
     /// Расчётный участок: здание (или группа объектов) со своими молниеприёмниками. Участки считаются
-    /// и рисуются независимо: мачты одного участка не участвуют в зонах другого.
+    /// и рисуются независимо: молниеприёмники одного участка не участвуют в зонах другого.
     /// </summary>
     [DataContract]
     public sealed class ProtectionSystem
@@ -156,7 +156,7 @@ namespace LightningProtection.Core.Model
         /// <summary>Наименование рассчитываемого участка — для заголовков на чертеже.</summary>
         public string Title { get; set; } = "";
 
-        /// <summary>Шаг подбора высоты мачты, м.</summary>
+        /// <summary>Шаг подбора высоты h, м.</summary>
         [DataMember] public double HeightStep { get; set; } = 0.5;
 
         /// <summary>Начальная полная высота h при подборе, м (в JSON — прежнее имя MinMastHeight).</summary>
@@ -169,7 +169,7 @@ namespace LightningProtection.Core.Model
 
         /// <summary>
         /// Проект для расчёта одного участка: общие параметры и списки объектов и молниеприёмников
-        /// участка (те же экземпляры — подбор высоты меняет мачты участка).
+        /// участка (те же экземпляры — подбор меняет высоты молниеприёмников участка).
         /// </summary>
         public ProtectionProject ForSystem(ProtectionSystem system) => new ProtectionProject
         {

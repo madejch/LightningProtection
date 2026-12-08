@@ -47,7 +47,7 @@ namespace LightningProtection.Core.Report
                 Title = $"Расчёт зон защиты одиночных стержневых молниеприёмников ({norm.SingleSource})",
                 Headers =
                 {
-                    "Молниеприёмник", "Отм. установки", "Мачта, м", "h, м", "Защита",
+                    "Молниеприёмник", "Отм. установки", "h от нуля, м", "Высота молниеотвода, м", "Защита",
                     "Коэф. h0", "h0, м", "Коэф. r0", "r0, м", "hx, м", "rx = r0(h0 − hx)/h0, м",
                 },
             };
@@ -60,8 +60,8 @@ namespace LightningProtection.Core.Report
                     {
                         row.Rod.Name,
                         Fmt.Elev(row.Rod.BaseElevation),
-                        Fmt.M(row.Rod.MastHeight),
                         Fmt.M(row.Cone.H),
+                        Fmt.M(row.Rod.HeightAboveBase),
                         row.Level.Title(),
                         "h0 = " + h0Coefficient,
                         Fmt.M(row.Cone.H0),

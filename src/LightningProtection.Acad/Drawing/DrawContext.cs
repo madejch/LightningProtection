@@ -26,7 +26,11 @@ namespace LightningProtection.Acad.Drawing
         public const string LayerDimensions = "МЗ_Размеры";
         public const string LayerText = "МЗ_Текст";
 
-        private const string TextStyleName = "МЗ_GOST";
+        private const string TextStyleName = "МЗ_Текст";
+
+        /// <summary>Шрифт текста, таблиц, выносок и размеров: ISOCPEUR, прямой. Ставится вместе с AutoCAD.</summary>
+        public const string FontFace = "ISOCPEUR";
+        public const string FontFile = "isocpeur.ttf";
         private const string DimStyleName = "МЗ_Размеры";
 
         /// <summary>Цвета уровней защиты: красный, зелёный, синий, пурпурный, оранжевый, голубой.</summary>
@@ -299,8 +303,25 @@ namespace LightningProtection.Acad.Drawing
 
         /// <summary>Текст для MText и ячеек таблиц: экранирование служебных символов и переносы строк.</summary>
         public static string Escape(string text)
-            => text.Replace("\\", "\\\\").Replace("{", "\\{").Replace("}", "\\}")
-                .Replace("\r\n", "\n").Replace("\n", "\\P");
+            => Superscripts(text.Replace("\\", "\\\\").Replace("{", "\\{").Replace("}", "\\}")
+                .Replace("\r\n", "\n").Replace("\n", "\\P"));
+
+        /// <summary>Надстрочные минус и цифры Юникода и их обычные соответствия.</summary>
+        private const string SuperscriptChars = "⁻⁰¹²³⁴⁵⁶⁷⁸⁹";
+        private const string SuperscriptPlain = "-0123456789";
+
+        /// <summary>
+        /// Степени вида «10⁻³»: в ISOCPEUR нет надстрочного минуса и цифр, кроме ² и ³, поэтому такие группы
+        /// записываются верхним индексом MText («\S-3^;»). Одиночные ² и ³ (м², м³) остаются символами шрифта.
+        /// </summary>
+        private static string Superscripts(string text)
+            => System.Text.RegularExpressions.Regex.Replace(text, "[" + SuperscriptChars + "]+", m =>
+            {
+                if (m.Value.All(c => c == '²' || c == '³'))
+                    return m.Value;
+                var plain = new string(m.Value.Select(c => SuperscriptPlain[SuperscriptChars.IndexOf(c)]).ToArray());
+                return "\\S" + plain + "^;";
+            });
 
         private void EnsureRegApp()
         {
@@ -329,7 +350,7 @@ namespace LightningProtection.Acad.Drawing
             Tr.AddNewlyCreatedDBObject(layer, true);
         }
 
-        /// <summary>Текстовый стиль на шрифте GOST Common (TrueType).</summary>
+        /// <summary>Текстовый стиль на шрифте ISOCPEUR (TrueType), прямой, без наклона.</summary>
         private ObjectId EnsureTextStyle()
         {
             var table = (TextStyleTable)Tr.GetObject(Db.TextStyleTableId, OpenMode.ForRead);
@@ -345,15 +366,16 @@ namespace LightningProtection.Acad.Drawing
                 table.Add(style);
                 Tr.AddNewlyCreatedDBObject(style, true);
             }
-            // Наклонный вариант: в прямом GOST Common.ttf на местах «, » и ± нарисованы ¼ и ½.
-            style.FileName = FontInstaller.ItalicFontFile;
-            style.Font = new Autodesk.AutoCAD.GraphicsInterface.FontDescriptor(FontInstaller.FontFace, false, true, 204, 34);
+            style.FileName = FontFile;
+            // DEFAULT_CHARSET: текст MText в Юникоде, Windows не подменяет шрифт по кодовой странице.
+            style.Font = new Autodesk.AutoCAD.GraphicsInterface.FontDescriptor(FontFace, false, false, 1, 34);
+            style.ObliquingAngle = 0;
             style.XScale = 1;
             style.TextSize = 0;
             return style.ObjectId;
         }
 
-        /// <summary>Размерный стиль: засечки, текст над размерной линией, GOST Common.</summary>
+        /// <summary>Размерный стиль: засечки, текст над размерной линией, шрифт ISOCPEUR.</summary>
         private ObjectId EnsureDimStyle()
         {
             var tick = ArrowBlock("_ARCHTICK");
